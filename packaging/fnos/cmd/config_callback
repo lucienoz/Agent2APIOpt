@@ -1,0 +1,4 @@
+#!/bin/bash
+# No fnOS wizard configuration is used; settings live in the 3066 management page.
+set -u
+exit 0

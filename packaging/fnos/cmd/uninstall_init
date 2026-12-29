@@ -1,0 +1,5 @@
+#!/bin/bash
+# Uninstall always runs after the app has been stopped by fnOS.
+set -u
+echo "正在卸载 Agent2APIOpt（用户数据目录会保留）"
+exit 0

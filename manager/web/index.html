@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent2APIOpt 管理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>Agent2APIOpt 管理</h1>
+        <p class="sub">独立管理 Agent2API 内核版本，自动检查、点击后更新。</p>
+      </div>
+      <div class="top-actions">
+        <a id="openBackend" class="btn secondary" href="#" target="_blank" rel="noopener">打开 Agent2API</a>
+        <button id="checkBtn" class="btn secondary" type="button">检查更新</button>
+      </div>
+    </header>
+
+    <div id="alert" class="alert hidden" role="alert"></div>
+
+    <section class="grid overview">
+      <article class="card">
+        <div class="label">当前内核</div>
+        <div id="currentVersion" class="value">—</div>
+        <div id="currentHint" class="hint">尚未读取</div>
+      </article>
+      <article class="card">
+        <div class="label">最新可用</div>
+        <div id="latestVersion" class="value">—</div>
+        <div id="latestHint" class="hint">尚未检查</div>
+      </article>
+      <article class="card">
+        <div class="label">内核状态</div>
+        <div id="backendState" class="value small">—</div>
+        <div id="backendHint" class="hint">—</div>
+      </article>
+      <article class="card">
+        <div class="label">应用壳版本</div>
+        <div id="shellVersion" class="value small">—</div>
+        <div id="archHint" class="hint">—</div>
+      </article>
+    </section>
+
+    <section class="card update-card">
+      <div class="section-head">
+        <h2>内核更新</h2>
+        <span id="channelBadge" class="badge">稳定版</span>
+      </div>
+      <div id="updateIdle">
+        <p id="updateMessage" class="message">正在读取状态…</p>
+        <div id="releaseBox" class="release hidden">
+          <div class="release-meta" id="releaseMeta"></div>
+          <pre id="releaseNotes" class="notes"></pre>
+        </div>
+        <div class="actions">
+          <button id="updateBtn" class="btn primary hidden" type="button">立即更新</button>
+          <span id="updateHint" class="hint"></span>
+        </div>
+      </div>
+      <div id="updateProgress" class="progress-box hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <div id="progressStage" class="progress-stage">准备更新</div>
+          <div id="progressText" class="hint"></div>
+          <div class="hint">更新期间 3065 端口的内核会短暂重启，请等待完成。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid two-col">
+      <article class="card">
+        <div class="section-head">
+          <h2>更新设置</h2>
+          <button id="saveConfigBtn" class="btn secondary small-btn" type="button">保存设置</button>
+        </div>
+        <form id="configForm" class="form">
+          <fieldset class="field">
+            <legend>更新通道</legend>
+            <label class="radio"><input type="radio" name="channel" value="stable"> 稳定版</label>
+            <label class="radio"><input type="radio" name="channel" value="beta"> Beta（包含预发布版本）</label>
+          </fieldset>
+          <label class="field">
+            <span>检查间隔（小时）</span>
+            <input id="intervalInput" type="number" min="1" max="168" step="1">
+          </label>
+          <label class="field">
+            <span>代理地址（可选）</span>
+            <input id="proxyInput" type="url" placeholder="http://127.0.0.1:7890">
+            <small>用于访问更新源和下载内核，支持 http / https / socks5。</small>
+          </label>
+          <label class="field">
+            <span>保留版本数</span>
+            <input id="keepInput" type="number" min="2" max="10" step="1">
+            <small>至少保留 2 个版本，方便失败时回滚。</small>
+          </label>
+          <label class="checkbox">
+            <input id="autoInstallInput" type="checkbox">
+            <span>首次启动且没有内核时自动安装当前通道最新版</span>
+          </label>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="section-head">
+          <h2>最近记录</h2>
+          <button id="logsBtn" class="btn secondary small-btn" type="button">查看日志</button>
+        </div>
+        <dl class="facts">
+          <dt>最近检查</dt>
+          <dd id="lastCheck">—</dd>
+          <dt>上次更新</dt>
+          <dd id="lastUpdate">—</dd>
+          <dt>数据库备份</dt>
+          <dd id="lastBackup">—</dd>
+          <dt>工作目录</dt>
+          <dd id="dataDir" class="mono">—</dd>
+        </dl>
+        <pre id="logsBox" class="logs hidden"></pre>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <span>飞牛桌面可分别打开 Agent2API 与 Agent2APIOpt 管理页（统一网关）；也保留管理端口 3066、Agent2API 端口 3065。更新前会备份 SQLite 数据库，启动失败自动回滚旧内核。</span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

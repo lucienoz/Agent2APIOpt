@@ -1,0 +1,22 @@
+#!/bin/bash
+# Pre-install checks. Runs as the package user; does not create data dirs here.
+set -u
+
+if [ -z "${TRIM_PKGVAR:-}" ]; then
+    echo "Error: 安装器未提供 TRIM_PKGVAR，环境异常" >> "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+    echo "Error: 安装器未提供 TRIM_PKGVAR，环境异常" >&2
+    exit 1
+fi
+
+case "$(uname -m)" in
+    x86_64|amd64|aarch64|arm64)
+        ;;
+    *)
+        echo "Error: 不支持的硬件架构: $(uname -m)" >> "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+        echo "Error: 不支持的硬件架构: $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+
+echo "Agent2APIOpt 安装前置检查通过（全新独立数据目录，不迁移旧 Agent2API 数据）"
+exit 0

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Shell upgrade pre-check. Kernel versions and config live in TRIM_PKGVAR and
+# are preserved untouched across shell upgrades.
+set -u
+
+if [ -z "${TRIM_PKGVAR:-}" ]; then
+    echo "Error: TRIM_PKGVAR 未设置" >> "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+    exit 1
+fi
+
+echo "正在升级 Agent2APIOpt 外壳，内核版本与配置将保留"
+exit 0

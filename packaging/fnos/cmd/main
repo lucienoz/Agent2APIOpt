@@ -1,0 +1,223 @@
+#!/bin/bash
+# Agent2APIOpt lifecycle script (start | stop | restart | status)
+#
+# Process model:
+#   agent2api-manager (single PID managed here)
+#     ├─ :3066  management UI (status, update prompts, logs)
+#     ├─ supervises agent2api-server on :3065
+#     └─ downloads, verifies and atomically switches kernel versions
+#
+# status contract for fnOS: 0 = running, 3 = not running, 1 = unknown action.
+set -u
+
+APP_NAME="agent2apiopt"
+DISPLAY_NAME="Agent2APIOpt"
+DEFAULT_MANAGER_PORT="3066"
+BACKEND_PORT="3065"
+
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+log_msg() {
+    local line
+    line="$(date '+%Y-%m-%d %H:%M:%S') - $1"
+    if [ -n "${TRIM_PKGVAR:-}" ]; then
+        mkdir -p "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
+        echo "$line" >> "${TRIM_PKGVAR}/launcher/cmd-main.log" 2>/dev/null || true
+    fi
+}
+
+write_error() {
+    local msg="$1"
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        echo "$msg" > "${TRIM_TEMP_LOGFILE}" 2>/dev/null || true
+    fi
+    log_msg "ERROR: $msg"
+    echo "$msg" >&2
+}
+
+error_exit() {
+    write_error "$1"
+    exit 1
+}
+
+base_paths() {
+    if [ -z "${TRIM_APPDEST:-}" ]; then
+        error_exit "安装器未提供 TRIM_APPDEST，无法定位应用目录"
+    fi
+    if [ -z "${TRIM_PKGVAR:-}" ]; then
+        error_exit "安装器未提供 TRIM_PKGVAR，无法定位数据目录"
+    fi
+}
+
+manager_bin() {
+    echo "${TRIM_APPDEST}/bin/agent2api-manager"
+}
+
+pid_file() {
+    echo "${TRIM_PKGVAR}/manager.pid"
+}
+
+manager_log() {
+    echo "${TRIM_PKGVAR}/manager.log"
+}
+
+read_pid() {
+    local pf
+    pf="$(pid_file)"
+    if [ -r "$pf" ]; then
+        head -n 1 "$pf" 2>/dev/null | tr -d '[:space:]'
+    fi
+}
+
+# check_process verifies the PID is alive and belongs to agent2api-manager,
+# guarding against PID reuse after an unclean shutdown.
+check_process() {
+    local pid="$1"
+    [ -n "$pid" ] || return 1
+    case "$pid" in
+        *[!0-9]*) return 1 ;;
+    esac
+    [ "$pid" -gt 1 ] 2>/dev/null || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    if [ -r "/proc/${pid}/cmdline" ]; then
+        tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | grep -q "agent2api-manager" || return 1
+        return 0
+    fi
+    ps -p "$pid" -o args= 2>/dev/null | grep -q "agent2api-manager" || return 1
+    return 0
+}
+
+status() {
+    local pid
+    if [ -z "${TRIM_PKGVAR:-}" ]; then
+        echo "${DISPLAY_NAME} is not running"
+        return 3
+    fi
+    pid="$(read_pid)"
+    if check_process "$pid"; then
+        echo "${DISPLAY_NAME} is running (PID: ${pid})"
+        return 0
+    fi
+    if [ -f "$(pid_file)" ] && [ -n "$pid" ]; then
+        # Stale PID file: remove it so status stays consistent.
+        rm -f "$(pid_file)"
+    fi
+    echo "${DISPLAY_NAME} is not running"
+    return 3
+}
+
+start_process() {
+    base_paths
+    mkdir -p "${TRIM_PKGVAR}/launcher" 2>/dev/null || error_exit "无法创建数据目录 ${TRIM_PKGVAR}/launcher"
+
+    if status >/dev/null 2>&1; then
+        log_msg "${DISPLAY_NAME} is already running"
+        echo "${DISPLAY_NAME} 已在运行"
+        return 0
+    fi
+
+    local bin
+    bin="$(manager_bin)"
+    if [ ! -f "$bin" ]; then
+        error_exit "管理程序不存在: ${bin}"
+    fi
+    chmod +x "$bin" 2>/dev/null || true
+    if [ ! -x "$bin" ]; then
+        error_exit "管理程序不可执行: ${bin}"
+    fi
+
+    local manager_port log_file pid_file_path
+    manager_port="${TRIM_SERVICE_PORT:-$DEFAULT_MANAGER_PORT}"
+    log_file="$(manager_log)"
+    pid_file_path="$(pid_file)"
+    rm -f "$pid_file_path"
+
+    cd "${TRIM_PKGVAR}" || error_exit "无法进入数据目录 ${TRIM_PKGVAR}"
+
+    log_msg "starting ${DISPLAY_NAME}: manager_port=${manager_port} backend_port=${BACKEND_PORT}"
+    nohup "$bin" \
+        --app-dir "${TRIM_APPDEST}" \
+        --data-dir "${TRIM_PKGVAR}" \
+        --manager-port "${manager_port}" \
+        --backend-port "${BACKEND_PORT}" \
+        --bind "0.0.0.0" \
+        --shell-version "${TRIM_APPVER:-dev}" \
+        >> "$log_file" 2>&1 &
+    local pid=$!
+    echo "$pid" > "$pid_file_path"
+
+    # Wait briefly for early failures (e.g. port 3066 already in use).
+    local count=0
+    while [ "$count" -lt 3 ]; do
+        sleep 1
+        count=$((count + 1))
+        if ! kill -0 "$pid" 2>/dev/null; then
+            rm -f "$pid_file_path"
+            local tailmsg
+            tailmsg="$(tail -n 20 "$log_file" 2>/dev/null)"
+            error_exit "管理程序启动失败，请查看日志 ${log_file}：${tailmsg}"
+        fi
+    done
+
+    log_msg "${DISPLAY_NAME} started (pid=${pid})"
+    echo "${DISPLAY_NAME} 已启动"
+    echo "管理页面:    http://<飞牛IP>:${manager_port}/"
+    echo "Agent2API:   http://<飞牛IP>:${BACKEND_PORT}/"
+    return 0
+}
+
+stop_process() {
+    base_paths
+    local pid pid_file_path
+    pid_file_path="$(pid_file)"
+    pid="$(read_pid)"
+
+    if check_process "$pid"; then
+        log_msg "stopping ${DISPLAY_NAME} (pid=${pid})"
+        kill -TERM "$pid" 2>/dev/null || true
+        local count=0
+        # The manager waits for an in-flight update, then stops the backend
+        # gracefully (upstream shutdown budget is 55s). Give it up to 95s.
+        while check_process "$pid" && [ "$count" -lt 95 ]; do
+            sleep 1
+            count=$((count + 1))
+        done
+        if check_process "$pid"; then
+            log_msg "manager did not exit in 95s, sending SIGKILL (pid=${pid})"
+            kill -KILL "$pid" 2>/dev/null || true
+            sleep 1
+        fi
+    else
+        log_msg "${DISPLAY_NAME} was not running"
+    fi
+
+    # Safety net: kill any kernel process left behind by a forced manager exit.
+    # The pattern only matches this app's own version directory.
+    local versions_marker="${TRIM_PKGVAR}/launcher/runtime/versions/"
+    pkill -f "$versions_marker" 2>/dev/null || true
+
+    rm -f "$pid_file_path"
+    log_msg "${DISPLAY_NAME} stopped"
+    return 0
+}
+
+case "${1:-}" in
+    start)
+        start_process
+        ;;
+    stop)
+        stop_process
+        ;;
+    restart)
+        stop_process
+        sleep 1
+        start_process
+        ;;
+    status)
+        status
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}" >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,30 @@
+{
+    ".url": {
+        "agent2apiopt.Application": {
+            "title": "Agent2APIOpt",
+            "icon": "images/icon-{0}.png",
+            "type": "iframe",
+            "protocol": "",
+            "gatewaySocket": "agent2api.sock",
+            "gatewayPrefix": "/app/agent2apiopt",
+            "url": "/app/agent2apiopt",
+            "allUsers": true,
+            "control": {
+                "accessPerm": "readonly"
+            }
+        },
+        "agent2apiopt.Manager": {
+            "title": "Agent2APIOpt 管理",
+            "icon": "images/icon-{0}.png",
+            "type": "iframe",
+            "protocol": "",
+            "gatewaySocket": "manager.sock",
+            "gatewayPrefix": "/app/agent2apiopt/manager",
+            "url": "/app/agent2apiopt/manager",
+            "allUsers": false,
+            "control": {
+                "accessPerm": "readonly"
+            }
+        }
+    }
+}

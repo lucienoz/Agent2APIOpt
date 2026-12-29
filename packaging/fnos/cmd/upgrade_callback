@@ -1,0 +1,10 @@
+#!/bin/bash
+# Shell upgrade post-processing. Keeps existing launcher data and kernel versions.
+set -u
+
+if [ -n "${TRIM_PKGVAR:-}" ]; then
+    mkdir -p "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
+fi
+
+echo "Agent2APIOpt 外壳升级完成"
+exit 0

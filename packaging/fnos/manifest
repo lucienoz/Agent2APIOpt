@@ -1,0 +1,17 @@
+appname               = agent2apiopt
+version               = 1.0.0
+display_name          = Agent2APIOpt
+desc                  = <b>Agent2API 薄外壳版</b>：随上游 aimod-cc/Agent2API Release 更新内核（agent2api-server + 面板），外壳本身低频更新。<br>- 飞牛桌面应用内页面：Agent2API 面板与管理页均可通过统一网关直接打开<br>- 3065 端口：Agent2API 本体（OpenAI 兼容网关 + 面板）<br>- 3066 端口：Agent2APIOpt 管理页，自动检查更新并提示，只有点击后才执行更新<br>- 支持稳定版 / Beta 通道切换，下载校验 SHA-256，更新前备份 SQLite 数据库<br>- 新版本启动失败会自动回滚旧内核（不回滚数据库）<br>- 全新独立数据目录，不读取也不修改旧 Agent2API 数据<br>- 安装后首次启动会自动下载当前通道最新版内核，之后仅在管理页提示更新
+platform              = x86
+source                = thirdparty
+maintainer            = Agent2APIOpt
+maintainer_url        = https://github.com/aimod-cc/Agent2API
+distributor           = Agent2APIOpt
+distributor_url       = https://github.com/aimod-cc/Agent2API
+os_min_version        = 1.2.0401
+ctl_stop              = true
+service_port          = 3066
+checkport             = true
+desktop_uidir         = ui
+desktop_applaunchname = agent2apiopt.Application
+changelog             = v1.0.0 首个版本：薄外壳随上游 Release 更新内核，3065 为 Agent2API 本体，3066 为管理页，支持稳定版 / Beta 通道、自动检查提示、手动点击更新、SHA-256 校验、数据库备份与失败自动回滚旧内核。

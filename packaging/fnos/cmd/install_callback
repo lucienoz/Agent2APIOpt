@@ -1,0 +1,15 @@
+#!/bin/bash
+# Post-install initialization. The app never touches /vol*/@appdata/Agent2API.
+set -u
+
+if [ -z "${TRIM_PKGVAR:-}" ]; then
+    echo "Error: TRIM_PKGVAR 未设置" >> "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+    exit 1
+fi
+
+mkdir -p "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
+chmod 755 "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
+
+echo "Agent2APIOpt 已安装。数据目录: ${TRIM_PKGVAR}"
+echo "首次启动时会自动下载当前通道最新版内核；之后更新只会在 3066 管理页提示，由你点击后执行。"
+exit 0

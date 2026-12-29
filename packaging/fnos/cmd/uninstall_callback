@@ -1,0 +1,6 @@
+#!/bin/bash
+# fnOS preserves TRIM_PKGVAR on uninstall. We intentionally keep it as well so
+# accounts/settings survive a reinstall. The old Agent2API data dir is never touched.
+set -u
+echo "Agent2APIOpt 已卸载。如需彻底清理，可手动删除 ${TRIM_PKGVAR:-<数据目录>}"
+exit 0
