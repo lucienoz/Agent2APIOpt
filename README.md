@@ -1,0 +1,148 @@
+# Agent2APIOpt（fnOS 薄外壳版）
+
+`Agent2APIOpt` 是 [aimod-cc/Agent2API](https://github.com/aimod-cc/Agent2API) 的 fnOS 应用外壳（FPK）。
+FPK 只打包一个纯 Go 编写的管理器（`agent2api-manager`），不内置上游内核；上游发布新版本后，
+管理页会提示更新，**只有用户点击“立即更新”才会下载并切换内核**。
+
+## 特性
+
+- **飞牛桌面应用内页面（统一网关）**
+  - 桌面入口「Agent2APIOpt」：通过 `/app/agent2apiopt` 在飞牛桌面内直接打开 Agent2API 面板（`allUsers`）。
+  - 桌面入口「Agent2APIOpt 管理」：通过 `/app/agent2apiopt/manager` 打开管理器页面，仅管理员可见。
+  - 管理器进程监听 `${TRIM_APPDEST}/agent2api.sock` 与 `${TRIM_APPDEST}/manager.sock`，
+    按 fnOS 统一网关注入的 `X-Trim-Userid` / `X-Trim-Isadmin` 做身份校验。
+- **两个端口（保留直连）**
+  - `3065`：Agent2API 本体（`agent2api-server` + 上游面板），由管理器守护启动。
+  - `3066`：Agent2APIOpt 管理页（状态、检查更新、手动更新、通道/代理配置、日志）。
+- **不修改上游更新提示**：更新提示只出现在管理页，不向上游页面注入更新提示；
+  统一网关只为上游面板做子路径/重定向/Cookie/前端请求路径适配。
+- **不执行上游 `install.sh`**：只从上游发布包中提取 `agent2api-server` 和 `ui/**`，
+  不会安装 `/opt/agent2api` 或 systemd 服务；所有文件都位于本应用自己的数据目录。
+- **全新独立数据目录**：`/vol2/@appdata/agent2apiopt`（内部 appname 为小写 `agent2apiopt`，
+  由 fnOS 通过 `TRIM_PKGVAR` 提供；应用中心显示名仍为 `Agent2APIOpt`）。
+  不迁移、不读取、不修改旧 `Agent2API` 的数据目录；如需旧配置请自行核对后手动导入。
+- **双通道**：稳定版 / Beta（含预发布版本），按完整 SemVer 比较；从 Beta 切回稳定版不会自动降级。
+- **自动检查、手动更新**：按配置间隔检查更新源，只记录“有可用更新”并在管理页提示；更新动作必须由用户点击触发。
+- **首次启动自动安装内核**：尚无内核时（`auto_install_on_empty=true`）自动下载当前通道最新版；
+  若 `3065` 被旧 Agent2API 占用，会给出明确错误提示，不会强行终止其它进程。
+- **下载校验**：强制 HTTPS 且限制下载域名；要求发布资产自带 `digest`（SHA-256）或同名 `.sha256` 资产，
+  同时校验文件大小；任一校验失败即拒绝安装。
+- **安全解压**：白名单方式解压（拒绝绝对路径、`..`、符号链接/硬链接、设备文件等），
+  并跳过上游包内的 `install.sh`、systemd 单元等文件。
+- **数据库备份与自动回滚**：切换前备份顶层 SQLite 文件到 `launcher/backups/<时间>-<旧版本>-to-<新版本>/`
+  （`*.db`、`*.db-wal`、`*.db-shm`、`*.db-journal`、`*.sqlite*`）；
+  新内核启动或 `/health` 健康检查失败时自动回滚到旧内核（**不回滚数据库**，避免丢失新版本写入的数据）。
+
+## 架构
+
+```
+fnOS  /  cmd/main  ──管理单个 PID──▶  agent2api-manager  (:3066)
+                                         ├─ 管理页 / API / 定时检查更新
+                                         ├─ 统一网关 Socket → 反向代理 Agent2API 面板与管理页
+                                         ├─ 守护 agent2api-server (:3065, 独立进程组)
+                                         └─ 下载 → 校验 → 解压 → 备份 DB → 切换 → 健康检查 → 回滚
+```
+
+- `cmd/main start|stop|restart|status` 管理 `agent2api-manager` 的 PID 文件。
+  `status` 返回 0 表示运行中、3 表示未运行（符合 fnOS 约定）。
+- 管理器通过 `AGENT2API_PROXY_HOME=<TRIM_PKGVAR>` 让上游内核使用独立数据目录，
+  通过 `AGENT2API_UI_DIR=<版本目录>/ui` 指向对应版本的面板文件；
+  同时设置 `AGENT2API_SELF_UPDATE=0`、`AGENT2API_SYSTEMD_UPDATE=0`、`AGENT2API_WINDOWS_UPDATE=0`，
+  禁止上游自行更新或安装服务。
+- 管理器启动后端前会检查 `3065` 是否可用。若被占用（例如旧 Agent2API 仍在运行），
+  管理页和后端错误信息会提示先停止占用 `3065` 的服务。
+- 后端使用独立进程组；停止时先 SIGTERM，等待 65 秒后再 SIGKILL。
+  健康检查为轮询 `http://127.0.0.1:3065/health`，HTTP 200 即就绪（上游返回 `degraded` 也视为已启动）。
+- 守护线程在健康检查失败后按指数退避自动重启后端；更新期间暂停守护，避免拉到半更新的版本。
+
+## 目录结构
+
+仓库：
+
+```
+manager/                Go 管理器源码（仅标准库）及内嵌中文管理页 manager/web/
+packaging/fnos/         FPK 模板：manifest、cmd/*、config/*、ui/*、图标、License
+scripts/build_fpk.py    构建脚本（交叉编译 + 打包 + 回读校验）
+VERSION                 外壳版本号
+dist/                   构建产物（不提交）
+```
+
+运行时数据目录（`TRIM_PKGVAR`，通常为 `/vol2/@appdata/agent2apiopt`）：
+
+```
+manager.pid / manager.log           cmd/main 管理的进程与标准输出日志
+launcher/config.json                通道、检查间隔、代理、保留版本数等设置
+launcher/state.json                 最近一次检查/更新状态
+launcher/updater.log                更新与守护日志（管理页可查看）
+launcher/backend.pid / backend.log  当前后端进程与上游日志
+launcher/runtime/versions/<版本>/    解压后的内核（agent2api-server + ui/）
+launcher/runtime/current -> versions/<版本>
+launcher/staging/                   下载与临时解压目录
+launcher/backups/<时间>-<旧>-to-<新>/  更新前的 SQLite 备份
+```
+
+`TRIM_PKGVAR` 下同时是上游内核的数据目录（`agent2api.db`、`ads.db` 等）。
+
+## 更新源与安全策略
+
+更新源按顺序回退：
+
+1. `https://cdn.agent2api.dev/agent2api/feeds/updates/releases.json`
+2. `https://agent2api.dev/api/updates/releases.json`
+3. `https://api.github.com/repos/aimod-cc/Agent2API/releases`
+4. `https://api.github.com/repos/Agent2Builder/agent2api-releases/releases`
+
+下载域名白名单：`cdn.agent2api.dev`、`agent2api.dev`、`github.com`、`api.github.com`、
+`objects.githubusercontent.com`、`release-assets.githubusercontent.com`、`*.githubusercontent.com`；
+仅允许 HTTPS（重定向目标同样校验，避免绕过白名单）。代理支持 `http`/`https`/`socks5`/`socks5h`。
+
+## 构建
+
+要求 Go（模块声明 `go 1.23`）与 Python 3（仅用标准库）。
+
+```bash
+# 运行测试并构建 amd64（fnOS platform=x86）
+python3 scripts/build_fpk.py
+
+# 同时构建 arm64（platform=arm）
+python3 scripts/build_fpk.py --arch amd64 --arch arm64
+
+# 跳过测试
+python3 scripts/build_fpk.py --skip-tests
+```
+
+产物位于 `dist/Agent2APIOpt-<VERSION>-<arch>.fpk`。构建脚本会：
+
+- 以 `CGO_ENABLED=0 GOOS=linux` 交叉编译 `agent2api-manager` 并注入 `main.managerVersion`；
+- 生成 `app.tgz`（`bin/agent2api-manager`、`config/*`、`ui/config`、`ui/images/icon-64.png`、`ui/images/icon-256.png`）；
+- 按架构改写 `manifest` 的 `version`/`platform` 并写入 `checksum = app.tgz 的 MD5`；
+- 生成外层 FPK（`cmd/*` 为 0755），保存后重新解包校验结构、权限、ELF 架构、图标尺寸和校验和。
+
+测试：
+
+```bash
+cd manager
+go vet ./...
+go test -count=1 ./...
+go test -race -count=1 ./...
+```
+
+可选的测试环境变量：`REAL_A2A_ARCHIVE=/path/to/agent2api-server-linux-amd64.tar.gz`
+用于让解压测试跑真实上游发布包。
+
+## 安装与升级注意
+
+- 本包为**独立应用** `Agent2APIOpt`，不会自动卸载或迁移旧 `Agent2API`。
+- 旧 `Agent2API` 默认也使用 `3065`，安装/启动前请先在 fnOS 应用中心停止旧 Agent2API，
+  否则管理器会报告端口被占用。确认不需要后再自行卸载旧应用。
+- 首次启动时若数据目录内没有内核，会自动从当前通道（默认稳定版）下载最新版；
+  需要代理可在 `3066` 管理页配置保存后重新检查/更新。
+- 飞牛桌面入口使用统一网关；仍然可以直接访问 `http://<飞牛IP>:3065/`（Agent2API）
+  与 `http://<飞牛IP>:3066/`（管理页）。页面桥接会把 `Authorization` 鉴权头转为
+  `x-api-key`，以适配飞牛网关与 Agent2API 的鉴权方式。
+- 外壳（FPK）升级只替换 `app.tgz` 内容，`TRIM_PKGVAR` 中的内核版本、配置、数据库和备份都会保留。
+- 卸载应用不会删除 `TRIM_PKGVAR` 数据；如需彻底清理请手动删除数据目录。
+- `LICENSE.upstream` 为上游 AGPL-3.0 许可证全文；本包不放置 `LICENSE` 文件，
+  避免 fnOS 安装时弹出额外的隐私协议确认页。上游内核对应的完整源码见
+  <https://github.com/aimod-cc/Agent2API>。
+# Agent2APIOpt
