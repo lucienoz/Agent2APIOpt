@@ -3,7 +3,7 @@
 #
 # Process model:
 #   agent2api-manager (single PID managed here)
-#     ├─ :3066  management UI (status, update prompts, logs)
+#     ├─ 127.0.0.1:3066  management UI (status, update prompts, logs)
 #     ├─ supervises agent2api-server on :3065
 #     └─ downloads, verifies and atomically switches kernel versions
 #
@@ -140,7 +140,7 @@ start_process() {
         --data-dir "${TRIM_PKGVAR}" \
         --manager-port "${manager_port}" \
         --backend-port "${BACKEND_PORT}" \
-        --bind "0.0.0.0" \
+        --bind "127.0.0.1" \
         --shell-version "${TRIM_APPVER:-dev}" \
         >> "$log_file" 2>&1 &
     local pid=$!
@@ -161,7 +161,7 @@ start_process() {
 
     log_msg "${DISPLAY_NAME} started (pid=${pid})"
     echo "${DISPLAY_NAME} 已启动"
-    echo "管理页面:    http://<飞牛IP>:${manager_port}/"
+    echo "管理页面:    http://127.0.0.1:${manager_port}/（仅本机监听，请通过飞牛桌面入口访问）"
     echo "Agent2API:   http://<飞牛IP>:${BACKEND_PORT}/"
     return 0
 }

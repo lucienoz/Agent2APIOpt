@@ -24,7 +24,7 @@ func main() {
 		dataDir      = flag.String("data-dir", envOr("TRIM_PKGVAR", ""), "fnOS application data directory")
 		managerPort  = flag.Int("manager-port", 3066, "management UI listen port")
 		backendPort  = flag.Int("backend-port", 3065, "agent2api-server listen port")
-		bind         = flag.String("bind", "0.0.0.0", "management UI bind address")
+		bind         = flag.String("bind", "127.0.0.1", "management UI bind address")
 		shellVersion = flag.String("shell-version", envOr("TRIM_APPVER", "dev"), "FPK shell version")
 		showVersion  = flag.Bool("version", false, "print manager version and exit")
 	)
