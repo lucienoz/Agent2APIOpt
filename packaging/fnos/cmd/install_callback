@@ -1,5 +1,5 @@
 #!/bin/bash
-# Post-install initialization. The app never touches /vol*/@appdata/Agent2API.
+# Post-install initialization for this app's own TRIM_PKGVAR directory.
 # Idempotent: reinstall over a preserved TRIM_PKGVAR reuses existing config and kernels.
 set -u
 

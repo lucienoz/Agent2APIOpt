@@ -335,7 +335,7 @@ func (a *App) ensureBackendRunning() error {
 	a.mu.Unlock()
 
 	if !portAvailable(a.backendPort) {
-		err := fmt.Errorf("端口 %d 已被占用，请先停止占用该端口的服务（例如旧 Agent2API 应用）", a.backendPort)
+		err := fmt.Errorf("端口 %d 已被占用，请先停止占用该端口的服务", a.backendPort)
 		a.backend.setLastError(err.Error())
 		return err
 	}

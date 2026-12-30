@@ -20,11 +20,10 @@ FPK 只打包一个纯 Go 编写的管理器（`agent2api-manager`），不内�
   不会安装 `/opt/agent2api` 或 systemd 服务；所有文件都位于本应用自己的数据目录。
 - **全新独立数据目录**：`/vol2/@appdata/agent2apiopt`（内部 appname 为小写 `agent2apiopt`，
   由 fnOS 通过 `TRIM_PKGVAR` 提供；应用中心显示名仍为 `Agent2APIOpt`）。
-  不迁移、不读取、不修改旧 `Agent2API` 的数据目录；如需旧配置请自行核对后手动导入。
 - **双通道**：稳定版 / Beta（含预发布版本），按完整 SemVer 比较；从 Beta 切回稳定版不会自动降级。
 - **自动检查、手动更新**：按配置间隔检查更新源，只记录“有可用更新”并在管理页提示；更新动作必须由用户点击触发。
 - **首次启动自动安装内核**：尚无内核时（`auto_install_on_empty=true`）自动下载当前通道最新版；
-  若 `3065` 被旧 Agent2API 占用，会给出明确错误提示，不会强行终止其它进程。
+  若 `3065` 端口被其它服务占用，会给出明确错误提示，不会强行终止其它进程。
 - **下载校验**：强制 HTTPS 且限制下载域名；要求发布资产自带 `digest`（SHA-256）或同名 `.sha256` 资产，
   同时校验文件大小；任一校验失败即拒绝安装。
 - **安全解压**：白名单方式解压（拒绝绝对路径、`..`、符号链接/硬链接、设备文件等），
@@ -72,7 +71,7 @@ fnOS  /  cmd/main  ──管理单个 PID──▶  agent2api-manager  (127.0.0.
   通过 `AGENT2API_UI_DIR=<版本目录>/ui` 指向对应版本的面板文件；
   同时设置 `AGENT2API_SELF_UPDATE=0`、`AGENT2API_SYSTEMD_UPDATE=0`、`AGENT2API_WINDOWS_UPDATE=0`，
   禁止上游自行更新或安装服务。
-- 管理器启动后端前会检查 `3065` 是否可用。若被占用（例如旧 Agent2API 仍在运行），
+- 管理器启动后端前会检查 `3065` 端口是否可用。若被其它服务占用，
   管理页和后端错误信息会提示先停止占用 `3065` 的服务。
 - 后端使用独立进程组；停止时先 SIGTERM，等待 65 秒后再 SIGKILL。
   健康检查为轮询 `http://127.0.0.1:3065/health`，HTTP 200 即就绪（上游返回 `degraded` 也视为已启动）。
@@ -124,7 +123,7 @@ launcher/backups/<时间>-<旧>-to-<新>/  更新前的 SQLite 备份
   - 提供 `wizard/uninstall` 选项，默认 **保留配置与数据**；此时 fnOS 保留 `var` 目录，
     重新安装后自动恢复原有配置与内核。
   - 用户也可在卸载向导中显式选择 **删除全部配置与数据**，此时仅清理本应用
-    `TRIM_PKGVAR` 目录内的内容（带路径安全校验，不影响旧 `Agent2API` 数据目录）。
+    `TRIM_PKGVAR` 目录内的内容（带路径安全校验）。
   - 卸载始终由 fnOS 先停止应用，再执行脚本；不强制终止其它进程。
 - **配置更新（`config_init` → `config_callback`）**
   - 本应用不使用 fnOS 应用设置向导，配置统一在管理页修改并写入 `launcher/config.json`，

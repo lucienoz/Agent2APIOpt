@@ -2,7 +2,6 @@
 # fnOS preserves TRIM_PKGVAR on uninstall. By default we keep it as well so
 # configuration, kernels and databases survive a reinstall; the uninstall
 # wizard lets the user explicitly choose to delete all app data instead.
-# The old Agent2API data dir is never touched.
 set -u
 
 action="${wizard_data_action:-}"
