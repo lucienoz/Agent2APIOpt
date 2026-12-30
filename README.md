@@ -11,9 +11,9 @@ FPK 只打包一个纯 Go 编写的管理器（`agent2api-manager`），不内�
   - 桌面入口「Agent2APIOpt 管理」：通过 `/app/agent2apiopt/manager` 打开管理器页面，仅管理员可见。
   - 管理器进程监听 `${TRIM_APPDEST}/agent2api.sock` 与 `${TRIM_APPDEST}/manager.sock`，
     按 fnOS 统一网关注入的 `X-Trim-Userid` / `X-Trim-Isadmin` 做身份校验。
-- **两个端口（保留直连）**
-  - `3065`：Agent2API 本体（`agent2api-server` + 上游面板），由管理器守护启动。
-  - `127.0.0.1:3066`：Agent2APIOpt 管理页（状态、检查更新、手动更新、通道/代理配置、日志），仅监听本机回环地址，不对外网卡开放。
+- **两个端口（3065 对外直连，3066 仅本机）**
+  - `3065`：Agent2API 本体（`agent2api-server` + 上游面板），由管理器守护启动，保留对外直连。
+  - `127.0.0.1:3066`：Agent2APIOpt 管理页（状态、检查更新、手动更新、通道/代理配置、日志），仅监听本机回环地址，不对外网卡开放；请通过飞牛桌面「Agent2APIOpt 管理」入口访问。
 - **不修改上游更新提示**：更新提示只出现在管理页，不向上游页面注入更新提示；
   统一网关只为上游面板做子路径/重定向/Cookie/前端请求路径适配。
 - **不执行上游 `install.sh`**：只从上游发布包中提取 `agent2api-server` 和 `ui/**`，
@@ -32,6 +32,23 @@ FPK 只打包一个纯 Go 编写的管理器（`agent2api-manager`），不内�
 - **数据库备份与自动回滚**：切换前备份顶层 SQLite 文件到 `launcher/backups/<时间>-<旧版本>-to-<新版本>/`
   （`*.db`、`*.db-wal`、`*.db-shm`、`*.db-journal`、`*.sqlite*`）；
   新内核启动或 `/health` 健康检查失败时自动回滚到旧内核（**不回滚数据库**，避免丢失新版本写入的数据）。
+
+## 更新日志
+
+### v1.0.1
+
+- 更新应用图标（霓虹双箭头，透明背景）
+- 管理页 `3066` 端口改为仅监听 `127.0.0.1`，不再暴露到所有网卡
+- 管理页通过飞牛桌面「Agent2APIOpt 管理」入口访问；`3065` Agent2API 后端仍保留对外监听
+- 同步更新 README、管理页说明与 manifest 描述
+
+### v1.0.0
+
+- 首个版本：薄外壳随上游 Release 更新内核，`3065` 为 Agent2API 本体，`3066` 为管理页
+- 支持稳定版 / Beta 通道、自动检查提示、手动点击更新、SHA-256 校验
+- 更新前备份 SQLite 数据库，新内核启动失败自动回滚旧内核（不回滚数据库）
+
+发布包与历史版本见 <https://github.com/lucienoz/Agent2APIOpt/releases>。
 
 ## 架构
 
@@ -146,4 +163,3 @@ go test -race -count=1 ./...
 - `LICENSE.upstream` 为上游 AGPL-3.0 许可证全文；本包不放置 `LICENSE` 文件，
   避免 fnOS 安装时弹出额外的隐私协议确认页。上游内核对应的完整源码见
   <https://github.com/aimod-cc/Agent2API>。
-# Agent2APIOpt
