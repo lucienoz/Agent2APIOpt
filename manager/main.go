@@ -16,7 +16,7 @@ import (
 )
 
 // managerVersion is the shell version; the build script overrides it with -X.
-var managerVersion = "1.0.0"
+var managerVersion = "1.0.1"
 
 func main() {
 	var (
