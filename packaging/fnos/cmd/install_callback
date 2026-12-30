@@ -1,5 +1,6 @@
 #!/bin/bash
 # Post-install initialization. The app never touches /vol*/@appdata/Agent2API.
+# Idempotent: reinstall over a preserved TRIM_PKGVAR reuses existing config and kernels.
 set -u
 
 if [ -z "${TRIM_PKGVAR:-}" ]; then
@@ -7,9 +8,18 @@ if [ -z "${TRIM_PKGVAR:-}" ]; then
     exit 1
 fi
 
+reinstall=0
+if [ -f "${TRIM_PKGVAR}/launcher/config.json" ] || [ -d "${TRIM_PKGVAR}/launcher/runtime/versions" ]; then
+    reinstall=1
+fi
+
 mkdir -p "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
 chmod 755 "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
 
-echo "Agent2APIOpt 已安装。数据目录: ${TRIM_PKGVAR}"
-echo "首次启动时会自动下载当前通道最新版内核；之后更新只会在 3066 管理页提示，由你点击后执行。"
+if [ "$reinstall" -eq 1 ]; then
+    echo "Agent2APIOpt 已安装。检测到已有数据目录 ${TRIM_PKGVAR}，已保留现有配置、内核版本、数据库和备份。"
+else
+    echo "Agent2APIOpt 已安装。数据目录: ${TRIM_PKGVAR}"
+    echo "首次启动时会自动下载当前通道最新版内核；之后更新只会在 3066 管理页提示，由你点击后执行。"
+fi
 exit 0

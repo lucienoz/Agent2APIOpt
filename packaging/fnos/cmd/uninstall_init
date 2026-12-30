@@ -1,5 +1,22 @@
 #!/bin/bash
 # Uninstall always runs after the app has been stopped by fnOS.
 set -u
-echo "正在卸载 Agent2APIOpt（用户数据目录会保留）"
+
+action="${wizard_data_action:-keep}"
+case "$action" in
+    keep|delete) ;;
+    *) action="keep" ;;
+esac
+
+# Remember the user's choice for uninstall_callback in case the environment
+# variable is not forwarded to the callback script.
+if [ -n "${TRIM_PKGVAR:-}" ] && [ -d "${TRIM_PKGVAR}" ]; then
+    printf '%s\n' "$action" > "${TRIM_PKGVAR}/.uninstall_data_action" 2>/dev/null || true
+fi
+
+if [ "$action" = "delete" ]; then
+    echo "正在卸载 Agent2APIOpt（将删除配置与数据目录 ${TRIM_PKGVAR:-<数据目录>}）"
+else
+    echo "正在卸载 Agent2APIOpt（配置与数据将保留在 ${TRIM_PKGVAR:-<数据目录>}，重新安装后自动恢复）"
+fi
 exit 0

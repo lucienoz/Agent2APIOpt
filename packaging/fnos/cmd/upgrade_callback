@@ -6,5 +6,5 @@ if [ -n "${TRIM_PKGVAR:-}" ]; then
     mkdir -p "${TRIM_PKGVAR}/launcher" 2>/dev/null || true
 fi
 
-echo "Agent2APIOpt 外壳升级完成"
+echo "Agent2APIOpt 外壳升级完成，配置、内核版本、数据库和备份均已保留"
 exit 0

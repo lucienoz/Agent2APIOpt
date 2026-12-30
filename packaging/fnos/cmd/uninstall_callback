@@ -1,6 +1,42 @@
 #!/bin/bash
-# fnOS preserves TRIM_PKGVAR on uninstall. We intentionally keep it as well so
-# accounts/settings survive a reinstall. The old Agent2API data dir is never touched.
+# fnOS preserves TRIM_PKGVAR on uninstall. By default we keep it as well so
+# configuration, kernels and databases survive a reinstall; the uninstall
+# wizard lets the user explicitly choose to delete all app data instead.
+# The old Agent2API data dir is never touched.
 set -u
-echo "Agent2APIOpt 已卸载。如需彻底清理，可手动删除 ${TRIM_PKGVAR:-<数据目录>}"
+
+action="${wizard_data_action:-}"
+if [ -z "$action" ] && [ -n "${TRIM_PKGVAR:-}" ] && [ -r "${TRIM_PKGVAR}/.uninstall_data_action" ]; then
+    action="$(head -n 1 "${TRIM_PKGVAR}/.uninstall_data_action" 2>/dev/null | tr -d '[:space:]')"
+fi
+case "$action" in
+    delete) ;;
+    *) action="keep" ;;
+esac
+
+if [ "$action" = "delete" ]; then
+    data_dir="${TRIM_PKGVAR:-}"
+    if [ -z "$data_dir" ]; then
+        echo "Agent2APIOpt 已卸载；TRIM_PKGVAR 未设置，未删除任何数据。" >&2
+        exit 0
+    fi
+    resolved="$(readlink -f -- "$data_dir" 2>/dev/null || true)"
+    if [ -z "$resolved" ]; then
+        resolved="$data_dir"
+    fi
+    resolved="${resolved%/}"
+    # Safety guard: only clear the contents of this app's own data directory.
+    if [ -z "$resolved" ] || [ "$resolved" = "/" ] || [ "$(basename -- "$resolved")" != "agent2apiopt" ]; then
+        echo "拒绝删除异常数据目录: ${data_dir}" >&2
+        exit 0
+    fi
+    find "$resolved" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+    echo "Agent2APIOpt 已卸载，配置与数据已删除。"
+    exit 0
+fi
+
+if [ -n "${TRIM_PKGVAR:-}" ]; then
+    rm -f "${TRIM_PKGVAR}/.uninstall_data_action" 2>/dev/null || true
+fi
+echo "Agent2APIOpt 已卸载。配置与数据已保留在 ${TRIM_PKGVAR:-<数据目录>}，重新安装后会自动恢复；如需彻底清理请手动删除该目录。"
 exit 0

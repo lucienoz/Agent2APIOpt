@@ -18,5 +18,9 @@ case "$(uname -m)" in
         ;;
 esac
 
-echo "Agent2APIOpt 安装前置检查通过（全新独立数据目录，不迁移旧 Agent2API 数据）"
+if [ -f "${TRIM_PKGVAR}/launcher/config.json" ] || [ -d "${TRIM_PKGVAR}/launcher/runtime/versions" ]; then
+    echo "Agent2APIOpt 安装前置检查通过（检测到已有数据目录，安装将保留现有配置、内核版本和数据库）"
+else
+    echo "Agent2APIOpt 安装前置检查通过（全新独立数据目录，不迁移旧 Agent2API 数据）"
+fi
 exit 0

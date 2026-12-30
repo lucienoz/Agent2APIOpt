@@ -1,0 +1,33 @@
+[
+    {
+        "stepTitle": "确认卸载 Agent2APIOpt",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "卸载会移除应用文件；管理页配置、内核版本、数据库和备份位于独立数据目录。请选择如何处理这些数据："
+            },
+            {
+                "type": "radio",
+                "field": "wizard_data_action",
+                "label": "数据处理方式",
+                "initValue": "keep",
+                "options": [
+                    {
+                        "label": "保留配置与数据（推荐）- 重新安装后自动恢复",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "删除全部配置与数据 - 此操作不可恢复！",
+                        "value": "delete"
+                    }
+                ],
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "请选择数据处理方式"
+                    }
+                ]
+            }
+        ]
+    }
+]

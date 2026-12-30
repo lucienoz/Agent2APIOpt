@@ -78,7 +78,7 @@ fnOS  /  cmd/main  ──管理单个 PID──▶  agent2api-manager  (127.0.0.
 
 ```
 manager/                Go 管理器源码（仅标准库）及内嵌中文管理页 manager/web/
-packaging/fnos/         FPK 模板：manifest、cmd/*、config/*、ui/*、图标、License
+packaging/fnos/         FPK 模板：manifest、cmd/*、config/*、wizard/uninstall、ui/*、图标、License
 scripts/build_fpk.py    构建脚本（交叉编译 + 打包 + 回读校验）
 VERSION                 外壳版本号
 dist/                   构建产物（不提交）
@@ -99,6 +99,34 @@ launcher/backups/<时间>-<旧>-to-<新>/  更新前的 SQLite 备份
 ```
 
 `TRIM_PKGVAR` 下同时是上游内核的数据目录（`agent2api.db`、`ads.db` 等）。
+
+## 生命周期管理
+
+所有持久化数据（管理页配置 `launcher/config.json`、已下载内核、SQLite 数据库、日志与备份）
+都位于 `TRIM_PKGVAR`（`/vol*/@appdata/agent2apiopt`），不写入 `target` / `etc` / `home`，
+因此安装、升级、卸载与重装流程遵循以下约定：
+
+- **安装 / 重装（`install_init` → `install_callback`）**
+  - 脚本幂等，可重复执行；仅确保 `${TRIM_PKGVAR}/launcher` 存在。
+  - 若检测到已有 `launcher/config.json` 或 `launcher/runtime/versions`，视为重装并提示，
+    **保留**现有配置、内核版本、数据库和备份；已有内核不会重复下载。
+  - 若为空数据目录，则按首次安装处理，首次启动自动下载当前通道最新版内核。
+- **外壳升级（`upgrade_init` → `upgrade_callback`）**
+  - 升级前提示 `TRIM_OLD_APPVER -> TRIM_APPVER`，升级只替换 `app.tgz` 中的管理器与 UI。
+  - `TRIM_PKGVAR` 中的配置、内核版本、数据库与备份原样保留，不重新下载内核。
+- **卸载（`uninstall_init` → `uninstall_callback`）**
+  - 提供 `wizard/uninstall` 选项，默认 **保留配置与数据**；此时 fnOS 保留 `var` 目录，
+    重新安装后自动恢复原有配置与内核。
+  - 用户也可在卸载向导中显式选择 **删除全部配置与数据**，此时仅清理本应用
+    `TRIM_PKGVAR` 目录内的内容（带路径安全校验，不影响旧 `Agent2API` 数据目录）。
+  - 卸载始终由 fnOS 先停止应用，再执行脚本；不强制终止其它进程。
+- **配置更新（`config_init` → `config_callback`）**
+  - 本应用不使用 fnOS 应用设置向导，配置统一在管理页修改并写入 `launcher/config.json`，
+    因此这两个脚本保持空操作（幂等）。
+- **运行控制（`cmd/main`）**
+  - 支持 `start|stop|restart|status`；`status` 返回 `0` 运行中、`3` 未运行。
+  - `stop` 先向管理器发送 SIGTERM 并等待内核优雅退出（最多 95 秒），超时后 SIGKILL，
+    并兜底清理本应用版本目录下残留的内核进程。
 
 ## 更新源与安全策略
 
@@ -159,7 +187,8 @@ go test -race -count=1 ./...
   或在飞牛本机通过 `http://127.0.0.1:3066/` 访问。页面桥接会把 `Authorization` 鉴权头转为
   `x-api-key`，以适配飞牛网关与 Agent2API 的鉴权方式。
 - 外壳（FPK）升级只替换 `app.tgz` 内容，`TRIM_PKGVAR` 中的内核版本、配置、数据库和备份都会保留。
-- 卸载应用不会删除 `TRIM_PKGVAR` 数据；如需彻底清理请手动删除数据目录。
+- 卸载应用默认保留 `TRIM_PKGVAR` 中的配置、内核版本与数据库，重新安装后自动恢复；
+  卸载向导中也可选择删除全部配置与数据（仅清理本应用数据目录）。
 - `LICENSE.upstream` 为上游 AGPL-3.0 许可证全文；本包不放置 `LICENSE` 文件，
   避免 fnOS 安装时弹出额外的隐私协议确认页。上游内核对应的完整源码见
   <https://github.com/aimod-cc/Agent2API>。

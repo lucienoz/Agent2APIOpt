@@ -265,6 +265,12 @@ def stage_outer(arch, version, app_tgz, mtime):
     entries.append(("dir", "config", None, 0o755))
     entries.append(("file", "config/privilege", os.path.join(PKG_DIR, "config", "privilege"), 0o644))
     entries.append(("file", "config/resource", os.path.join(PKG_DIR, "config", "resource"), 0o644))
+    wizard_uninstall = os.path.join(PKG_DIR, "wizard", "uninstall")
+    if not os.path.isfile(wizard_uninstall):
+        raise SystemExit("missing wizard/uninstall")
+    json.loads(open(wizard_uninstall, "r", encoding="utf-8").read())
+    entries.append(("dir", "wizard", None, 0o755))
+    entries.append(("file", "wizard/uninstall", wizard_uninstall, 0o644))
 
     for top in ("ICON.PNG", "ICON_256.PNG"):
         p = os.path.join(PKG_DIR, top)
@@ -294,6 +300,7 @@ def verify_fpk(path, arch, version):
             "cmd/upgrade_callback",
             "cmd/uninstall_init",
             "cmd/uninstall_callback",
+            "wizard/uninstall",
             "config/privilege",
             "config/resource",
             "ICON.PNG",
@@ -333,6 +340,14 @@ def verify_fpk(path, arch, version):
         priv = json.loads(tf.extractfile("config/privilege").read().decode("utf-8"))
         if priv.get("username") != appname or priv.get("groupname") != appname:
             raise SystemExit("verify: config/privilege username/groupname must match appname")
+        wizard_steps = json.loads(tf.extractfile("wizard/uninstall").read().decode("utf-8"))
+        actions = set()
+        for step in wizard_steps if isinstance(wizard_steps, list) else []:
+            for item in step.get("items", []):
+                if item.get("field") == "wizard_data_action":
+                    actions = {opt.get("value") for opt in item.get("options", [])}
+        if actions != {"keep", "delete"}:
+            raise SystemExit("verify: wizard/uninstall must offer keep/delete choices")
 
         with tarfile.open(fileobj=io.BytesIO(app_bytes), mode="r:gz") as app:
             im = {m.name: m for m in app.getmembers()}
